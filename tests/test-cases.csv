@@ -1,0 +1,333 @@
+Summary,Issue Type,Priority,Labels,Labels,Description
+TC-01 Request without an API key is rejected,Task,High,payments-api-test,auth,"*Preconditions:* The API is running.
+
+*Steps:*
+# Send POST /v1/payments with a valid body and no Authorization header.
+
+*Expected result:*
+* Status 401.
+* Error type authentication_error, code missing_api_key.
+* No payment is created."
+TC-02 Malformed or live API key is rejected,Task,High,payments-api-test,auth,"*Preconditions:* The API is running.
+
+*Steps:*
+# Send GET /v1/payments with ""Bearer sk_test_abc"" (too short).
+# Repeat with a live key ""Bearer sk_live_abcdefgh12"".
+# Repeat with the key but without the ""Bearer "" prefix.
+
+*Expected result:*
+* Each request gets 401 with code invalid_api_key."
+"TC-03 Health check needs no key, and every response has a request id",Task,Low,payments-api-test,auth,"*Preconditions:* The API is running.
+
+*Steps:*
+# Send GET /health with no key.
+# Send GET /v1/payments with a valid key, then without one.
+
+*Expected result:*
+* /health returns 200 {""status"": ""ok""}.
+* Every response, including errors, has a Request-Id header starting with req_.
+* Request ids are unique."
+TC-04 Create a card payment that is captured at once,Task,High,payments-api-test,payments,"*Preconditions:* A new test merchant (a fresh sk_test_ API key). Valid card: 4242 4242 4242 4242, expiry two years ahead, CVC 123.
+
+*Steps:*
+# Create a payment of 2000 EUR (€20.00) with the valid card.
+
+*Expected result:*
+* Status 201.
+* Status succeeded, amount 2000, amount_captured 2000, amount_refunded 0, currency eur.
+* The body matches the payment schema exactly, with no extra fields."
+TC-05 A created payment can be fetched by its id,Task,High,payments-api-test,payments,"*Preconditions:* A new test merchant (a fresh sk_test_ API key). Valid card: 4242 4242 4242 4242, expiry two years ahead, CVC 123.
+
+*Steps:*
+# Create a payment.
+# GET /v1/payments/<id>.
+
+*Expected result:*
+* Status 200.
+* The fetched payment equals the one returned on creation."
+TC-06 Authorise only: capture false leaves the payment awaiting capture,Task,High,payments-api-test,payments,"*Preconditions:* A new test merchant (a fresh sk_test_ API key). Valid card: 4242 4242 4242 4242, expiry two years ahead, CVC 123.
+
+*Steps:*
+# Create a payment of 5000 USD with capture: false.
+
+*Expected result:*
+* Status 201.
+* Status requires_capture, amount 5000, amount_captured 0."
+TC-07 Currency is case-insensitive and returned in lowercase,Task,Low,payments-api-test,payments,"*Preconditions:* A new test merchant (a fresh sk_test_ API key). Valid card: 4242 4242 4242 4242, expiry two years ahead, CVC 123.
+
+*Steps:*
+# Create payments with currency ""EUR"", ""Eur"" and ""eur"".
+
+*Expected result:*
+* All three are created.
+* Each has currency ""eur""."
+TC-08 A payment shows only the card brand and last four digits,Task,High,payments-api-test,security,"*Preconditions:* A new test merchant (a fresh sk_test_ API key). Valid card: 4242 4242 4242 4242, expiry two years ahead, CVC 123.
+
+*Steps:*
+# Create a payment with card 4242 4242 4242 4242 and CVC 123.
+# Fetch it and list payments.
+
+*Expected result:*
+* card is {brand: visa, last4: 4242, exp_month, exp_year} and nothing else.
+* The full number and the CVC appear nowhere in any response body."
+"TC-09 Amount boundaries: minimum and maximum accepted, one beyond rejected",Task,High,payments-api-test,validation,"*Preconditions:* A new test merchant (a fresh sk_test_ API key). Valid card: 4242 4242 4242 4242, expiry two years ahead, CVC 123.
+
+*Steps:*
+# Create EUR payments of 49, 50, 99 999 999 and 100 000 000.
+
+*Expected result:*
+* 50 and 99 999 999 are created (201).
+* 49 is rejected: 400, code amount_too_small, param amount.
+* 100 000 000 is rejected: 400, code amount_too_large, param amount."
+TC-10 Minimum amount depends on the currency,Task,Medium,payments-api-test,validation,"*Preconditions:* A new test merchant (a fresh sk_test_ API key). Valid card: 4242 4242 4242 4242, expiry two years ahead, CVC 123.
+
+*Steps:*
+# Create a GBP payment of 29, then 30.
+# Create a JPY payment of 49, then 50 (yen has no minor unit).
+
+*Expected result:*
+* GBP 29 and JPY 49 are rejected with amount_too_small.
+* GBP 30 and JPY 50 are created, and the JPY payment has amount 50."
+TC-11 Amount must be a whole number of minor units,Task,High,payments-api-test,validation,"*Preconditions:* A new test merchant (a fresh sk_test_ API key). Valid card: 4242 4242 4242 4242, expiry two years ahead, CVC 123.
+
+*Steps:*
+# Create payments with amount 10.5, ""2000"" (a string), -100, 0 and no amount.
+
+*Expected result:*
+* 10.5 and ""2000"" are rejected: 400, parameter_invalid, param amount.
+* -100 and 0 are rejected with amount_too_small.
+* Missing amount is rejected with parameter_missing.
+* No payment is created."
+TC-12 Unsupported currency is rejected,Task,Medium,payments-api-test,validation,"*Preconditions:* A new test merchant (a fresh sk_test_ API key). Valid card: 4242 4242 4242 4242, expiry two years ahead, CVC 123.
+
+*Steps:*
+# Create payments with currency ""chf"", """" and 978 (a number).
+# Create one with no currency.
+
+*Expected result:*
+* ""chf"", """" and 978 get 400, currency_not_supported, param currency.
+* No currency gets 400, parameter_missing, param currency."
+TC-13 A missing or malformed field is named in the error,Task,Medium,payments-api-test,validation,"*Preconditions:* A new test merchant (a fresh sk_test_ API key). Valid card: 4242 4242 4242 4242, expiry two years ahead, CVC 123.
+
+*Steps:*
+# Create a payment without card.
+# With exp_month 13, then 0.
+# With CVC ""12a"", then ""12"".
+# With capture ""yes"".
+
+*Expected result:*
+* Each is 400, and param names the field: card, card.exp_month, card.cvc, capture.
+* Codes: parameter_missing, invalid_expiry_month, invalid_cvc, parameter_invalid."
+TC-14 A body that is not valid JSON is rejected,Task,Low,payments-api-test,validation,"*Preconditions:* A new test merchant (a fresh sk_test_ API key).
+
+*Steps:*
+# POST /v1/payments with the body {""amount"": 2000,
+# POST with the body [1, 2] (JSON, but not an object).
+
+*Expected result:*
+* Both get 400, code invalid_json.
+* The server keeps working: the next valid request succeeds."
+TC-15 A card number that fails the Luhn check is rejected before charging,Task,High,payments-api-test,cards,"*Preconditions:* A new test merchant (a fresh sk_test_ API key).
+
+*Steps:*
+# Create a payment with 4242 4242 4242 4241 (last digit wrong).
+# With ""4242abcd42424242"", then an 11-digit number.
+
+*Expected result:*
+* Each gets 400, code invalid_card_number, param card.number.
+* No payment is created."
+TC-16 A declined card returns 402 and creates no payment,Task,High,payments-api-test,cards,"*Preconditions:* A new test merchant (a fresh sk_test_ API key).
+
+*Steps:*
+# Create a payment with test card 4000 0000 0000 0002.
+# List payments.
+
+*Expected result:*
+* Status 402, type card_error, code card_declined.
+* The list is empty."
+TC-17 A card with insufficient funds returns 402,Task,Medium,payments-api-test,cards,"*Preconditions:* A new test merchant (a fresh sk_test_ API key).
+
+*Steps:*
+# Create a payment with test card 4000 0000 0000 9995.
+
+*Expected result:*
+* Status 402, type card_error, code insufficient_funds."
+TC-18 A card expiring this month works; one that expired last month does not,Task,High,payments-api-test,cards,"*Preconditions:* A new test merchant (a fresh sk_test_ API key).
+
+*Steps:*
+# Create a payment with a card expiring this month.
+# Create one with a card that expired last month.
+
+*Expected result:*
+* This month: 201 (a card is valid through its expiry month).
+* Last month: 402, code expired_card."
+TC-19 Card brand comes from the number; Amex needs a 4-digit CVC,Task,Low,payments-api-test,cards,"*Preconditions:* A new test merchant (a fresh sk_test_ API key).
+
+*Steps:*
+# Create payments with a Mastercard (5555 5555 5555 4444) and an Amex (3782 822463 10005, CVC 1234).
+# Create an Amex payment with CVC 123.
+
+*Expected result:*
+* Brands are mastercard and amex, last4 4444 and 0005.
+* Amex with 3 digits gets 400, invalid_cvc."
+TC-20 Capture the full authorised amount,Task,High,payments-api-test,capture,"*Preconditions:* A new test merchant (a fresh sk_test_ API key). An authorised (uncaptured) payment of 5000 EUR.
+
+*Steps:*
+# POST /v1/payments/<id>/capture with no body.
+
+*Expected result:*
+* Status 200.
+* Status succeeded, amount_captured 5000.
+* Fetching the payment shows the same."
+TC-21 Partial capture takes less than was authorised,Task,Medium,payments-api-test,capture,"*Preconditions:* A new test merchant (a fresh sk_test_ API key). An authorised payment of 5000 EUR.
+
+*Steps:*
+# Capture amount 3000.
+
+*Expected result:*
+* Status 200, amount 5000, amount_captured 3000, status succeeded.
+* A full refund then returns 3000, not 5000."
+TC-22 Capturing more than was authorised is rejected,Task,Medium,payments-api-test,capture,"*Preconditions:* A new test merchant (a fresh sk_test_ API key). An authorised payment of 5000 EUR.
+
+*Steps:*
+# Capture amount 5001.
+# Capture amount 0.
+
+*Expected result:*
+* 5001 gets 400, amount_too_large; 0 gets 400, parameter_invalid.
+* The payment is still requires_capture with amount_captured 0."
+TC-23 A payment cannot be captured twice,Task,High,payments-api-test,capture,"*Preconditions:* A new test merchant (a fresh sk_test_ API key). An authorised payment.
+
+*Steps:*
+# Capture it.
+# Capture it again, both in sequence and as two requests at the same time on a new payment.
+
+*Expected result:*
+* The second capture gets 409, payment_already_captured.
+* At the same time: exactly one capture succeeds."
+TC-24 Cancel an uncaptured payment; a cancelled one cannot be captured,Task,Medium,payments-api-test,capture,"*Preconditions:* A new test merchant (a fresh sk_test_ API key). An authorised payment, and a captured one.
+
+*Steps:*
+# Cancel the authorised payment.
+# Try to capture and to refund it.
+# Try to cancel the captured payment.
+
+*Expected result:*
+* Cancel returns 200 with status canceled.
+* Capture and refund get 409, payment_canceled.
+* Cancelling a captured payment gets 409, payment_not_cancelable."
+TC-25 A full refund marks the payment refunded,Task,High,payments-api-test,refunds,"*Preconditions:* A new test merchant (a fresh sk_test_ API key). A captured payment of 2000 EUR.
+
+*Steps:*
+# POST /v1/payments/<id>/refunds with no body.
+# Try to refund it again.
+
+*Expected result:*
+* 201 with a refund object: id starts with re_, amount 2000, payment = the payment id.
+* The payment shows amount_refunded 2000 and status refunded.
+* The second refund gets 409, payment_already_refunded."
+TC-26 Partial refunds add up; refunding more than remains is rejected,Task,High,payments-api-test,refunds,"*Preconditions:* A new test merchant (a fresh sk_test_ API key). A captured payment of 2000 EUR.
+
+*Steps:*
+# Refund 500, then 700.
+# Refund 801.
+# Refund 800.
+
+*Expected result:*
+* After 500 and 700: amount_refunded 1200, status still succeeded.
+* 801 gets 400, amount_too_large; nothing changes.
+* 800 succeeds: amount_refunded 2000, status refunded."
+TC-27 An uncaptured payment cannot be refunded,Task,Medium,payments-api-test,refunds,"*Preconditions:* A new test merchant (a fresh sk_test_ API key). An authorised payment.
+
+*Steps:*
+# Refund it.
+
+*Expected result:*
+* 409, payment_not_captured.
+* amount_refunded stays 0."
+TC-28 Refunds sent at the same time cannot refund more than was captured,Task,High,payments-api-test,refunds,"*Preconditions:* A new test merchant (a fresh sk_test_ API key). A captured payment of 100 EUR (10000 cents).
+
+*Steps:*
+# Send five refunds of 3000 at the same moment.
+# Fetch the payment.
+
+*Expected result:*
+* At most three refunds succeed; the rest get 400, amount_too_large.
+* amount_refunded equals the sum of the successful refunds and is at most 10000.
+* *Known bug (seeded):* the check and the update are separated by the bank call, so all five succeed."
+TC-29 A retry with the same Idempotency-Key returns the same payment and charges once,Task,High,payments-api-test,idempotency,"*Preconditions:* A new test merchant (a fresh sk_test_ API key). Valid card: 4242 4242 4242 4242, expiry two years ahead, CVC 123.
+
+*Steps:*
+# Create a payment with Idempotency-Key K.
+# Send the identical request with K again, then twice at the same moment with a new key L.
+# List payments.
+
+*Expected result:*
+* The retry returns the same status and body, with header Idempotent-Replayed: true.
+* The simultaneous pair returns one payment id.
+* The list holds exactly two payments."
+TC-30 The same key with a different request is rejected,Task,High,payments-api-test,idempotency,"*Preconditions:* A new test merchant (a fresh sk_test_ API key). Valid card: 4242 4242 4242 4242, expiry two years ahead, CVC 123.
+
+*Steps:*
+# Create a payment of 2000 with Idempotency-Key K.
+# Send amount 3000 with K.
+
+*Expected result:*
+* 409, type idempotency_error, code idempotency_key_reused.
+* Only the first payment exists."
+TC-31 Idempotency keys belong to one merchant,Task,High,payments-api-test,idempotency,"*Preconditions:* Two merchants, A and B. Valid card: 4242 4242 4242 4242, expiry two years ahead, CVC 123.
+
+*Steps:*
+# A creates a payment with Idempotency-Key K.
+# B sends the identical request with the same key K.
+
+*Expected result:*
+* B gets 201 with its own new payment (a different id), not a replay.
+* A's payment never appears in B's responses.
+* *Known bug (seeded):* keys are not scoped to the merchant, so B receives A's payment."
+"TC-32 The list shows newest first, with limit and has_more",Task,Medium,payments-api-test,list,"*Preconditions:* A new test merchant (a fresh sk_test_ API key). Three payments created one after another.
+
+*Steps:*
+# GET /v1/payments.
+# GET /v1/payments?limit=2.
+
+*Expected result:*
+* The default list has all three, newest first, has_more false.
+* limit=2 returns the two newest and has_more true."
+TC-33 Paging with starting_after visits every payment exactly once,Task,Medium,payments-api-test,list,"*Preconditions:* A new test merchant (a fresh sk_test_ API key). Seven payments.
+
+*Steps:*
+# Page through with limit=3 and starting_after = the last id of the previous page.
+
+*Expected result:*
+* Pages of 3, 3 and 1; has_more is false only on the last.
+* Every payment appears exactly once, in creation order reversed.
+* An unknown starting_after id gets 400, param starting_after."
+TC-34 An invalid limit is rejected,Task,Low,payments-api-test,list,"*Preconditions:* A new test merchant (a fresh sk_test_ API key).
+
+*Steps:*
+# GET /v1/payments with limit 0, 101, abc, 2.5 and -1.
+# GET with limit 1 and 100.
+
+*Expected result:*
+* Invalid values get 400, parameter_invalid, param limit.
+* 1 and 100 return 200."
+TC-35 A merchant cannot see or change another merchant's payments,Task,High,payments-api-test,security,"*Preconditions:* Two merchants, A and B. A has a captured payment and an authorised one.
+
+*Steps:*
+# As B: fetch, capture, cancel and refund A's payments, and list payments.
+
+*Expected result:*
+* Every request about A's payments gets 404 resource_missing, the same as for a payment that doesn't exist.
+* B's list is empty.
+* A's payments are unchanged."
+TC-36 Unknown payments and URLs return 404; wrong methods 405,Task,Low,payments-api-test,security,"*Preconditions:* A new test merchant (a fresh sk_test_ API key).
+
+*Steps:*
+# GET /v1/payments/pay_doesnotexist.
+# GET /v1/charges.
+# DELETE /v1/payments.
+
+*Expected result:*
+* The first two get 404, resource_missing.
+* DELETE gets 405, method_not_allowed."

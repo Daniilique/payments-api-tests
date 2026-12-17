@@ -1,0 +1,13 @@
+# CLAUDE.md
+
+A small in-memory card-payments API (`src/`, plain Node `http`, no framework) and the Playwright API test suite for it (`tests/`). See README.md for the API and commands.
+
+## Conventions
+
+- `npm test` starts the API via `webServer` (port 4180) and runs the tests in parallel. `npm run typecheck` covers `src/` and `tests/`.
+- Each API key is its own merchant account. Tests get a fresh key from the `api` fixture, or several from `newMerchant()`, so they never share state. Never add a reset endpoint or shared fixtures data.
+- `tests/test-cases.csv` is the test plan, also imported into Jira. Every test title starts with its case id and passes `tc('TC-xx')`; `traceability.spec.ts` enforces this and the case count (36). When a case's wording changes, edit the CSV too.
+- Check responses with the helpers in `tests/support/schemas.ts` (`expectPayment`, `expectRefund`, `expectList`, `expectError`). The schemas are strict: a new response field must be added there.
+- Wrap multi-part checks in `test.step()`, named in the CSV's words.
+- `src/app.ts` has two **seeded bugs** (marked `SEEDED BUG`, TC-28 and TC-31), kept on purpose as targets for the suite. Don't fix them unless asked. Their tests use `test.fail(true, reason)`. A real bug found later gets the same treatment, with the fix in a comment.
+- Amounts are integers in minor units. Never use floats for money.
