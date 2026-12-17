@@ -6,7 +6,10 @@
     "test": "playwright test",
     "test:ui": "playwright test --ui",
     "test:report": "playwright show-report",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p perf",
+    "perf": "node perf/run.mjs load",
+    "perf:spike": "node perf/run.mjs spike",
+    "perf:smoke": "node perf/run.mjs smoke"
   },
   "author": "",
   "license": "MIT",
@@ -14,6 +17,7 @@
   "devDependencies": {
     "@pact-foundation/pact": "^16.5.0",
     "@playwright/test": "^1.66.0",
+    "@types/k6": "^2.4.1",
     "@types/node": "^26.6.12",
     "tsx": "^4.23.16",
     "typescript": "^7.0.2",

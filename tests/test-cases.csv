@@ -340,3 +340,42 @@ TC-37 The API honours the Checkout service's contract,Task,High,payments-api-tes
 *Expected result:*
 * Every response matches what Checkout expects: status, and the fields and types it reads.
 * A change that would break Checkout (a renamed field, a different status or error code) fails this case."
+TC-38 Checkout traffic meets latency targets under expected load,Task,High,payments-api-test,performance,"*Preconditions:* The API is running. Load profile: npm run perf.
+
+*Steps:*
+# Ramp checkout traffic from 5 to 50 checkouts a second over 30 s, hold for 60 s, ramp down over 15 s.
+# Mix: 60% pay now, 15% authorise then capture, 13% pay then refund half, 7% a retry with the same Idempotency-Key, 5% a declined card.
+# Meanwhile, 5 times a second, a merchant lists their latest 20 payments and opens one.
+
+*Expected result:*
+* 95% of charges, captures and refunds answer within 150 ms; 99% of charges within 300 ms.
+* 95% of payment lookups within 50 ms and list pages within 100 ms.
+* Under 1% of requests fail; over 99% of response checks pass.
+* No checkout is dropped for lack of capacity.
+
+*Automation hint:* perf/checkout.ts, PROFILE=load (k6)"
+TC-39 Money stays correct under load,Task,High,payments-api-test,performance,"*Preconditions:* TC-38 or TC-40 has just run; each virtual user is its own merchant.
+
+*Steps:*
+# During the run, send some charges twice at once with the same Idempotency-Key.
+# After the run, list every payment of every merchant.
+
+*Expected result:*
+* Each retried pair returns one payment, with exactly one response marked Idempotent-Replayed.
+* For every payment: refunded is at most captured, captured is at most the amount.
+* Status matches the amounts: an authorised payment has nothing captured, a refunded one is refunded in full, a succeeded one is not.
+
+*Automation hint:* teardown in perf/checkout.ts, metrics payments_verified and money_errors"
+TC-40 The API recovers after a traffic spike,Task,Medium,payments-api-test,performance,"*Preconditions:* The API is running. Spike profile: npm run perf:spike.
+
+*Steps:*
+# Send 50 checkouts a second for 20 s.
+# Jump to 300 a second within 5 s and hold for 20 s (a flash sale).
+# Drop back to 50 a second and keep that for 30 s.
+
+*Expected result:*
+* Under 1% of requests fail, including during the spike.
+* After the spike, 95% of requests answer within 150 ms and 99% of charges within 300 ms, as before it.
+* Every payment still adds up (TC-39).
+
+*Automation hint:* perf/checkout.ts, PROFILE=spike (k6)"

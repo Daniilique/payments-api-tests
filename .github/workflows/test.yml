@@ -23,3 +23,26 @@ jobs:
         with:
           name: playwright-report
           path: playwright-report
+
+  # k6 load tests (perf/), in parallel with the API tests. Each profile starts its own API.
+  performance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: grafana/setup-k6-action@v1
+        with:
+          k6-version: '2.4.0'
+      - run: npm run perf
+      # Run the spike test even when the load test failed, to see both results.
+      - run: npm run perf:spike
+        if: ${{ !cancelled() }}
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: k6-reports
+          path: perf-results
