@@ -1,5 +1,7 @@
 # Payments API tests
 
+[![tests](https://github.com/Daniilique/payments-api-tests/actions/workflows/test.yml/badge.svg)](https://github.com/Daniilique/payments-api-tests/actions/workflows/test.yml)
+
 A small card-payments API in the style of Stripe, and the Playwright test suite that checks it. The API exists to be tested: it is kept in memory, has no dependencies beyond Node, and has two bugs seeded on purpose for the suite to catch.
 
 ## Running it
@@ -18,6 +20,8 @@ npx playwright test -g "TC-28"        # one test case
 ```
 
 No browser is needed: the tests talk to the API over HTTP with Playwright's request client.
+
+GitHub Actions runs the type check and the full suite on every push to `main` and on every pull request. If a run fails, its HTML report is attached to the run as `playwright-report`.
 
 ## The API
 
