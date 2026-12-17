@@ -3,7 +3,6 @@ import { defineConfig } from '@playwright/test';
 const PORT = 4180;
 
 export default defineConfig({
-  testDir: './tests',
   // Each test has its own merchant account, so tests run in parallel safely.
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
@@ -13,6 +12,11 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${PORT}`,
   },
+  projects: [
+    // Checkout's contract tests run first: they write the pact file that TC-37 verifies.
+    { name: 'consumer', testDir: './consumer', testMatch: '**/*.pact.ts' },
+    { name: 'api', testDir: './tests', dependencies: ['consumer'] },
+  ],
   webServer: {
     command: 'npm start',
     url: `http://localhost:${PORT}/health`,

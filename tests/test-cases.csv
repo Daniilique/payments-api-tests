@@ -331,3 +331,12 @@ TC-36 Unknown payments and URLs return 404; wrong methods 405,Task,Low,payments-
 *Expected result:*
 * The first two get 404, resource_missing.
 * DELETE gets 405, method_not_allowed."
+TC-37 The API honours the Checkout service's contract,Task,High,payments-api-test,contract,"*Preconditions:* The Checkout service's contract tests have run and written pacts/Checkout-PaymentsAPI.json (5 interactions: charge, declined charge, look up, unknown payment, partial refund).
+
+*Steps:*
+# For each interaction, set up its provider state (for ""a captured payment of 2000 EUR exists"": create the payment and pass its id to the contract).
+# Send the recorded request to the real API, with a fresh test API key.
+
+*Expected result:*
+* Every response matches what Checkout expects: status, and the fields and types it reads.
+* A change that would break Checkout (a renamed field, a different status or error code) fails this case."

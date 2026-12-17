@@ -6,8 +6,16 @@ A small in-memory card-payments API (`src/`, plain Node `http`, no framework) an
 
 - `npm test` starts the API via `webServer` (port 4180) and runs the tests in parallel. `npm run typecheck` covers `src/` and `tests/`. CI (`.github/workflows/test.yml`, Node 22, 1 retry, no browser install) runs both on every push and PR and uploads the HTML report on failure.
 - Each API key is its own merchant account. Tests get a fresh key from the `api` fixture, or several from `newMerchant()`, so they never share state. Never add a reset endpoint or shared fixtures data.
-- `tests/test-cases.csv` is the test plan, also imported into Jira. Every test title starts with its case id and passes `tc('TC-xx')`; `traceability.spec.ts` enforces this and the case count (36). When a case's wording changes, edit the CSV too.
+- `tests/test-cases.csv` is the test plan, also imported into Jira. Every test title starts with its case id and passes `tc('TC-xx')`; `traceability.spec.ts` enforces this and the case count (37). When a case's wording changes, edit the CSV too.
 - Check responses with the helpers in `tests/support/schemas.ts` (`expectPayment`, `expectRefund`, `expectList`, `expectError`). The schemas are strict: a new response field must be added there.
 - Wrap multi-part checks in `test.step()`, named in the CSV's words.
 - `src/app.ts` has two **seeded bugs** (marked `SEEDED BUG`, TC-28 and TC-31), kept on purpose as targets for the suite. Don't fix them unless asked. Their tests use `test.fail(true, reason)`. A real bug found later gets the same treatment, with the fix in a comment.
 - Amounts are integers in minor units. Never use floats for money.
+- Node 22 is required (`.nvmrc`; Pact loads an ES-module-only dependency with `require`).
+
+## Contract tests (Pact)
+
+- `consumer/` is the Checkout service, a Pact consumer, plus its tests (`*.pact.ts`, Playwright project `consumer`). They rewrite `pacts/Checkout-PaymentsAPI.json` on every run; commit it when it changes.
+- The `api` project depends on `consumer`, so TC-37 (`tests/contract.spec.ts`) always verifies a fresh contract against the running API.
+- Consumer responses list only the fields Checkout reads, with matchers. Don't paste whole API responses into them.
+- A new `given(...)` state in the consumer needs a matching handler in `stateHandlers` in `tests/contract.spec.ts`. Ids created there go back to the contract via `fromProviderState`.

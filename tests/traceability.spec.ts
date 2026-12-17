@@ -21,5 +21,5 @@ test('Every test case in test-cases.csv has an automated test', { tag: '@meta' }
   const unknown = [...titled.keys()].filter((id) => !CASES.has(id));
   expect(missing, 'test cases without a test').toEqual([]);
   expect(unknown, 'tests for cases that are not in the CSV').toEqual([]);
-  expect(CASES.size).toBe(36);
+  expect(CASES.size).toBe(37);
 });
